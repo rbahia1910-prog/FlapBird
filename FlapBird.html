@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird Clone</title>
+<style>
+  body {
+    margin: 0;
+    background-color: #70c5ce;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: sans-serif;
+  }
+
+  canvas {
+    background-color: #70c5ce;
+    display: block;
+    border: 2px solid #000;
+  }
+
+  #score, #highScore {
+    position: absolute;
+    font-size: 24px;
+    color: #fff;
+    font-weight: bold;
+  }
+
+  #score { top: 20px; left: 20px; }
+  #highScore { top: 20px; right: 20px; }
+
+  #gameOver {
+    position: absolute;
+    font-size: 32px;
+    color: red;
+    font-weight: bold;
+    display: none;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="score">Score: 0</div>
+<div id="highScore">High Score: 0</div>
+<div id="gameOver">Game Over! Press Space to Restart</div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const bird = {
+  x: 50,
+  y: canvas.height / 2,
+  width: 30,
+  height: 30,
+  gravity: 0.6,
+  lift: -10,
+  velocity: 0
+};
+
+const pipes = [];
+const pipeWidth = 60;
+const pipeGap = 150;
+let frame = 0;
+let score = 0;
+let gameActive = true;
+
+// High score from localStorage
+let highScore = localStorage.getItem('flappyHighScore') || 0;
+document.getElementById('highScore').textContent = 'High Score: ' + highScore;
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    if (!gameActive) resetGame();
+    bird.velocity = bird.lift;
+  }
+});
+
+function resetGame() {
+  pipes.length = 0;
+  bird.y = canvas.height / 2;
+  bird.velocity = 0;
+  score = 0;
+  frame = 0;
+  gameActive = true;
+  document.getElementById('gameOver').style.display = 'none';
+  document.getElementById('score').textContent = 'Score: 0';
+}
+
+function drawBird() {
+  ctx.fillStyle = 'yellow';
+  ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+}
+
+function drawPipes() {
+  ctx.fillStyle = 'green';
+  pipes.forEach(pipe => {
+    ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
+    ctx.fillRect(pipe.x, pipe.bottom, pipeWidth, canvas.height - pipe.bottom);
+  });
+}
+
+function updatePipes() {
+  if (frame % 90 === 0) {
+    let topHeight = Math.floor(Math.random() * (canvas.height - pipeGap - 50)) + 50;
+    pipes.push({
+      x: canvas.width,
+      top: topHeight,
+      bottom: topHeight + pipeGap,
+      scored: false
+    });
+  }
+
+  pipes.forEach(pipe => {
+    pipe.x -= 3;
+
+    // Collision check
+    if (
+      bird.x < pipe.x + pipeWidth &&
+      bird.x + bird.width > pipe.x &&
+      (bird.y < pipe.top || bird.y + bird.height > pipe.bottom)
+    ) {
+      endGame();
+    }
+
+    // Count score only once per pipe
+    if (!pipe.scored && bird.x > pipe.x + pipeWidth) {
+      score++;
+      pipe.scored = true;
+      document.getElementById('score').textContent = 'Score: ' + score;
+    }
+  });
+
+  // Remove offscreen pipes
+  if (pipes.length && pipes[0].x + pipeWidth < 0) {
+    pipes.shift();
+  }
+}
+
+function updateBird() {
+  bird.velocity += bird.gravity;
+  bird.y += bird.velocity;
+
+  if (bird.y + bird.height > canvas.height || bird.y < 0) {
+    endGame();
+  }
+}
+
+function endGame() {
+  gameActive = false;
+  document.getElementById('gameOver').style.display = 'block';
+  // Update high score
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('flappyHighScore', highScore);
+    document.getElementById('highScore').textContent = 'High Score: ' + highScore;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawBird();
+  drawPipes();
+}
+
+function gameLoop() {
+  if (gameActive) {
+    frame++;
+    updateBird();
+    updatePipes();
+    draw();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
